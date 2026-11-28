@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-app [main!] { pf: platform "https://github.com/lukewilliamboswell/basic-ssg/releases/download/0.12.0/2C2pqQg55Sm4Y12imgSpdQi9bRiUeCbDGxF7puKrLqup.tar.zst" }
+app [main!] { pf: platform "https://github.com/lukewilliamboswell/basic-ssg/releases/download/0.16.2/5A3CxTLQNwJ4g1Fx1DCCx7du6bytCLUKJ6KnJ7f19JyG.tar.zst" }
 
 import pf.Path
 import pf.OsStr
@@ -31,8 +31,8 @@ render_page! = |page, output_dir| {
 	body_str = extract_body(source)
 	body_html =
 		SSG.render_markdown!({ source_path: page.source_path, markdown: body_str })?
-		|> Str.replace_each("\n</span></samp>", "</span></samp>")
-		|> Str.replace_each("\n</samp>", "</samp>")
+			|> Str.replace_each("\n</span></samp>", "</span></samp>")
+			|> Str.replace_each("\n</samp>", "</samp>")
 	meta_desc = if fm.description.is_empty() "" else fm.description
 	tags_list = fm.tags
 
@@ -139,22 +139,25 @@ Metadata : {
 parse_frontmatter_block : Str -> Metadata
 parse_frontmatter_block = |block| {
 	lines = Str.split_on(block, "\n")
-	lines.fold({ title: "", date: "", tags: [], description: "" }, |acc, line| {
-		trimmed = line.trim_start()
-		match Str.split_first(trimmed, ": ") {
-			Ok({ before: key, after: raw_value }) => {
-				value = raw_value.trim_start()
-				match key {
-					"title" => { title: value, date: acc.date, tags: acc.tags, description: acc.description },
-					"date" => { title: acc.title, date: value, tags: acc.tags, description: acc.description },
-					"description" => { title: acc.title, date: acc.date, tags: acc.tags, description: value },
-					"tags" => { title: acc.title, date: acc.date, tags: List.keep_if(Str.split_on(value, ",") |> List.map(|t| t.trim_start()), |t| !t.is_empty()), description: acc.description },
-					_ => acc
+	lines.fold(
+		{ title: "", date: "", tags: [], description: "" },
+		|acc, line| {
+			trimmed = line.trim_start()
+			match Str.split_first(trimmed, ": ") {
+				Ok({ before: key, after: raw_value }) => {
+					value = raw_value.trim_start()
+					match key {
+						"title" => { title: value, date: acc.date, tags: acc.tags, description: acc.description }
+						"date" => { title: acc.title, date: value, tags: acc.tags, description: acc.description }
+						"description" => { title: acc.title, date: acc.date, tags: acc.tags, description: value }
+						"tags" => { title: acc.title, date: acc.date, tags: List.keep_if(Str.split_on(value, ",") |> List.map(|t| t.trim_start()), |t| !t.is_empty()), description: acc.description }
+						_ => acc
+					}
 				}
+				Err(_) => acc
 			}
-			Err(_) => acc
-		}
-	})
+		},
+	)
 }
 
 parse_frontmatter! : Str => Metadata
@@ -209,7 +212,7 @@ html_head = |title, meta_desc|
 html_article : Str, Str, List(Str), Str -> Str
 html_article = |title, date, tags, body|
 	"<article>\n<h1>${title}</h1>\n<div class='meta'>${date}</div>\n"
-		.concat(List.map(tags, |t| "<span class='tag'>${t}</span>") -> Str.join_with(" "))
+		.concat(List.map(tags, |t| "<span class='tag'>${t}</span>") |> Str.join_with(" "))
 		.concat("\n<div class='body'>${body}</div>\n</article>\n")
 		.concat(html_footer())
 
@@ -223,7 +226,7 @@ html_index_page : List(PostInfo) -> Str
 html_index_page = |posts|
 	html_head("Posts", "")
 		.concat("<h1>Posts</h1>\n")
-		.concat(List.map(posts, |p| html_index_entry("", p)) -> Str.join_with(""))
+		.concat(List.map(posts, |p| html_index_entry("", p)) |> Str.join_with(""))
 		.concat(html_footer())
 
 html_home_page : List(PostInfo) -> Str
@@ -245,13 +248,13 @@ html_home_page = |posts|
 		.concat("</div>\n")
 		.concat("<div class='columns-rev'>\n")
 		.concat("<section id='posts'>\n<h2>recent posts</h2>\n")
-		.concat(List.map(posts, |p| html_index_entry("post-entry", p)) -> Str.join_with(""))
+		.concat(List.map(posts, |p| html_index_entry("post-entry", p)) |> Str.join_with(""))
 		.concat("<p><a href='/posts/'>all posts →</a></p>\n")
 		.concat("</section>\n")
 		.concat(home_fetch_section())
 		.concat("</div>\n")
 		.concat(home_badges_section())
-		# .concat(home_webring_section())
+	# .concat(home_webring_section())
 		.concat("</main>\n")
 		.concat(html_footer())
 
@@ -264,15 +267,15 @@ home_about_section = ||
 
 home_contact_section = ||
 	"<section id='contact'>\n<h2>contact</h2>\n<ul>\n"
-	.concat("<li>email: wormt <AT> brainworm [d0t] homes <a href='https://keys.openpgp.org/search?q=wormt%40brainworm.homes'>[PGP]</a></li>\n</li>\n")
-	.concat("<li>signal: <a href='sgnl://signal.me/#eu/wHd5AQFhcfg2lIZytRybPCT4TdfMhvwG7Ctbaz0_ZDn2N_XURKJLIr20fH02v3IM'>hyphen.99</a></li>\n")
-	.concat("<li>irc: l0b0t0my</li>\n")
-	.concat("<li>matrix: @rippsi:unredacted.org</li>\n")
-	.concat("<li>xmpp: ask</li>\n")
-	.concat("<li>discord: ask</li>\n</ul>\n")
-	.concat("<p class='wrap'><a href='https://age-encryption.org'>age</a>: age1vruuj5f3c4mt8w3fcur2wfztf566vj0pdeta3j4tfu2p84ualpaqacdcdl</p>\n")
-	.concat("<p class='wrap'>xmr: 42arGdsJssv9fVkjmnESwsFqw6jEVFVpHhXgMUESo7LP4fFTHXYzbkXNLjNsB4cefFKaHX3fWopcuSSxpsvrxoqFKxjhxr3</p>\n")
-	.concat("</section>\n")
+		.concat("<li>email: wormt <AT> brainworm [d0t] homes <a href='https://keys.openpgp.org/search?q=wormt%40brainworm.homes'>[PGP]</a></li>\n</li>\n")
+		.concat("<li>signal: <a href='sgnl://signal.me/#eu/wHd5AQFhcfg2lIZytRybPCT4TdfMhvwG7Ctbaz0_ZDn2N_XURKJLIr20fH02v3IM'>hyphen.99</a></li>\n")
+		.concat("<li>irc: l0b0t0my</li>\n")
+		.concat("<li>matrix: @rippsi:unredacted.org</li>\n")
+		.concat("<li>xmpp: ask</li>\n")
+		.concat("<li>discord: ask</li>\n</ul>\n")
+		.concat("<p class='wrap'><a href='https://age-encryption.org'>age</a>: age1vruuj5f3c4mt8w3fcur2wfztf566vj0pdeta3j4tfu2p84ualpaqacdcdl</p>\n")
+		.concat("<p class='wrap'>xmr: 42arGdsJssv9fVkjmnESwsFqw6jEVFVpHhXgMUESo7LP4fFTHXYzbkXNLjNsB4cefFKaHX3fWopcuSSxpsvrxoqFKxjhxr3</p>\n")
+		.concat("</section>\n")
 
 home_fetch_section = ||
 	"<section id='fetch'>\n<h2>fetch</h2>\n<pre><samp><span class='fetch-art'>"
@@ -299,18 +302,7 @@ home_fetch_section = ||
 		.concat("</span></samp></pre>\n</section>\n")
 
 home_badges_section = ||
-	Html.render_fragment(
-		Html.section(
-			[HtmlAttributes.id("badges")],
-			[
-				Html.h2([], [Html.text("badges")]),
-				Html.div(
-					[HtmlAttributes.class("badge-grid")],
-					List.map(badges, html_badge)
-				)
-			]
-		)
-	).concat("\n")
+	Html.render_fragment(Html.section([HtmlAttributes.id("badges")], [Html.h2([], [Html.text("badges")]), Html.div([HtmlAttributes.class("badge-grid")], List.map(badges, html_badge))])).concat("\n")
 
 home_webring_section = ||
 	"<section id='webring'>\n<h2>webring</h2>\n<p class='webring-nav'>\n<a href='#'>← prev</a>\n<a href='#'>some webring</a>\n<a href='#'>random</a>\n<a href='#'>next →</a>\n</p>\n</section>\n"

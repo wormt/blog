@@ -1,6 +1,9 @@
+/.direnv
+
 # blog
 www/
 render
+/.zig-cache
 
 # editor
 .DS_Store

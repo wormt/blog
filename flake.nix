@@ -44,7 +44,7 @@
 
   outputs =
     {
-      wormtpkgs,
+      nixpkgs,
       roc-overlay,
       pyproject-nix,
       uv2nix,
@@ -55,12 +55,11 @@
     }:
     let
       system = "x86_64-linux";
-      pkgs = wormtpkgs.legacyPackages.${system};
+      pkgs = nixpkgs.legacyPackages.${system};
 
       sass = pkgs.dart-sass;
 
-      # roc pinned to last nightly before redundant open tag union warnings
-      roc = roc-overlay.packages.${system}."nightly-2026-10-04-130536d";
+      roc = roc-overlay.packages.${system}."nightly-2026-11-26-890d6c8";
 
       vhdWorkspace = uv2nix.lib.workspace.loadWorkspace { workspaceRoot = ./scripts/vhd; };
       vhdPythonBase = pkgs.callPackage pyproject-nix.build.packages { python = pkgs.python314; };
