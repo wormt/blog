@@ -252,6 +252,11 @@ html_home_page = |posts|
 					# home_webring_section,
 				],
 			),
+			Html.div(
+				[HtmlAttributes.class("dvd-overlay"), HtmlAttributes.id("screensaver")],
+				[Html.div([HtmlAttributes.class("dvd-screen"), HtmlAttributes.id("dvd-screen")], [])],
+			),
+			Html.script([HtmlAttributes.src("/js/screensaver.js"), HtmlAttributes.defer("")], []),
 			footer_node,
 		],
 	)
@@ -378,6 +383,11 @@ footer_node = Html.footer(
 		Html.a(
 			[HtmlAttributes.href("https://github.com/wormt/blog")],
 			[Html.text("[source]")],
+		),
+		Html.text(" | "),
+		Html.a(
+			[HtmlAttributes.href("https://github.com/cracktherapy3/website")],
+			[Html.text("[screensaver: cracktherapy3]")],
 		),
 		Html.text(" | Content CC BY-SA 4.0 | Site code AGPL-3.0-or-later"),
 	],

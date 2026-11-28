@@ -44,7 +44,8 @@ let
         for f in article base home; do
           sass --style=expanded --no-source-map package/styles/$f.scss | lightningcss --minify -o css/$f.css
         done
-        mkdir -p $out/var/www/blog
+        mkdir -p $out/var/www/blog/js
+        cp ${../../../../vendor}/screensaver.js $out/var/www/blog/js/screensaver.js
         cp -r www/. $out/var/www/blog/
         cp -r css $out/var/www/blog/css
         cp -r package/badges $out/var/www/blog/badges
@@ -169,7 +170,8 @@ in
         proxy_set_header Host $http_host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         add_header Strict-Transport-Security "max-age=31536000";
-        add_header Content-Security-Policy "default-src 'none';style-src 'self';img-src 'self';media-src 'self';base-uri 'none';sandbox allow-scripts;upgrade-insecure-requests;frame-ancestors 'none'";
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header Content-Security-Policy "default-src 'self';style-src 'self' 'unsafe-inline';img-src 'self' data: https://i.ytimg.com https://*.ytimg.com;media-src 'self';base-uri 'none';sandbox allow-scripts allow-same-origin;upgrade-insecure-requests;frame-ancestors 'none'; frame-src 'self' https://www.youtube.com https://youtube.com https://www.youtube-nocookie.com; script-src 'self' https://www.youtube.com https://s.ytimg.com; ";
 
         root ${blog}/var/www/blog;
         index index.html;
