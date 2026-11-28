@@ -89,7 +89,6 @@ h3 {
  color: var(--color-text-heading);
  font-weight: 900;
  line-height: 1.02;
- text-transform: uppercase;
  transition:
   text-shadow 0.12s ease;
 
@@ -146,7 +145,8 @@ p {
 a {
  color: var(--color-link);
  font-weight: 800;
- text-decoration: none;
+ text-decoration: underline;
+ text-underline-offset: .15em;
 }
 
 a:hover {
@@ -205,7 +205,6 @@ nav a {
  font-size: 0.9rem;
  font-weight: 900;
  letter-spacing: 0;
- text-transform: uppercase;
  text-decoration: none;
 }
 
