@@ -221,15 +221,15 @@ join_nodes = |nodes, separator|
 	}
 
 posts_nav : Html.Node
-posts_nav = Html.nav([], [Html.a([HtmlAttributes.href("/")], [Html.text("Home")])])
+posts_nav = Html.nav([], [Html.a([HtmlAttributes.href("/")], [Html.text("$HOME")])])
 
 home_nav : Html.Node
 home_nav = Html.nav(
 	[],
 	[
-		Html.a([HtmlAttributes.href("/")], [Html.text("Home")]),
+		Html.a([HtmlAttributes.href("/")], [Html.text("$HOME")]),
 		Html.text(" "),
-		Html.a([HtmlAttributes.href("/posts/")], [Html.text("Posts")]),
+		Html.a([HtmlAttributes.href("/posts/")], [Html.text("posts")]),
 	],
 )
 
