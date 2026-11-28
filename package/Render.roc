@@ -33,27 +33,30 @@ render_page! = |page, output_dir| {
 		SSG.render_markdown!({ source_path: page.source_path, markdown: body_str })?
 			|> Str.replace_each("\n</span></samp>", "</span></samp>")
 			|> Str.replace_each("\n</samp>", "</samp>")
-	meta_desc = if fm.description.is_empty() "" else fm.description
-	tags_list = fm.tags
+	meta_desc = if (fm.description.is_empty()) "" else fm.description
 
-	filename_str = match page.output_path.filename() {
-		Ok(fp) => match fp.to_str() {
-			Ok(s) => s
-			Err(_) => "default.html"
-		}
-		Err(_) => "default.html"
-	}
+	filename_str = output_filename(page.output_path)
 	output_path = Path.join(Path.unix("posts"), filename_str)
 
-	page_html = html_head(fm.title, meta_desc)
-		.concat(html_article(fm.title, fm.date, tags_list, body_html))
+	page_node = post_document(fm.title, meta_desc, fm.date, fm.tags, body_html)
 
 	SSG.write_file!({
 		output_dir: output_dir,
 		output_path: output_path,
-		content: page_html,
+		content: Html.render_document(page_node),
 	})
 }
+
+output_filename : Path.Path -> Str
+output_filename = |path|
+	match path.filename() {
+		Ok(fp) =>
+			match fp.to_str() {
+				Ok(s) => s
+				Err(_) => "default.html"
+			}
+		Err(_) => "default.html"
+	}
 
 collect_metadata! : List(SSG.Page) => Try(List(PostInfo), [ReadError(Str), ParseError(Str), ..others])
 collect_metadata! = |pages| {
@@ -62,14 +65,7 @@ collect_metadata! = |pages| {
 		|acc, page| {
 			source = SSG.read_source!(page)?
 			fm = parse_frontmatter!(source)
-			filename_str = match page.output_path.filename() {
-				Ok(fp) => match fp.to_str() {
-					Ok(s) => s
-					Err(_) => "default.html"
-				}
-				Err(_) => "default.html"
-			}
-			post_url = Str.concat("/posts/", filename_str)
+			post_url = "/posts/${output_filename(page.output_path)}"
 			Ok(List.append(acc, { title: fm.title, date: fm.date, url: post_url, tags: fm.tags, description: fm.description }))
 		},
 	)
@@ -81,17 +77,17 @@ render_index_page! = |posts, output_dir| {
 	SSG.write_file!({
 		output_dir: output_dir,
 		output_path: output_path,
-		content: html_index_page(posts),
+		content: Html.render_document(html_index_page(posts)),
 	})
 }
 
 render_home_page! : List(PostInfo), Path.Path => Try({}, [WriteError(Str), ..others])
 render_home_page! = |posts, output_dir| {
-	output_path = Path.from_os_str(OsStr.from_str("index.html"))
+	output_path = Path.unix("index.html")
 	SSG.write_file!({
 		output_dir: output_dir,
 		output_path: output_path,
-		content: html_home_page(posts),
+		content: Html.render_document(html_home_page(posts)),
 	})
 }
 
@@ -196,130 +192,254 @@ PostInfo : {
 	description : Str,
 }
 
-html_head : Str, Str -> Str
-html_head = |title, meta_desc|
-	"<!doctype html>"
-		.concat("<html lang='en'>")
-		.concat("<head>")
-		.concat("<meta charset='utf-8'>")
-		.concat("<meta name='viewport' content='width=device-width,initial-scale=1'>")
-		.concat("<title>${title}</title>")
-		.concat(if meta_desc.is_empty() "" else "<meta name='description' content='${meta_desc}'>")
-		.concat("<link rel='stylesheet' href='/css/site.css'>")
-		.concat("</head><body>")
-		.concat("<nav><a href='/'>Home</a></nav>")
-
-html_article : Str, Str, List(Str), Str -> Str
-html_article = |title, date, tags, body|
-	"<article>\n<h1>${title}</h1>\n<div class='meta'>${date}</div>\n"
-		.concat(List.map(tags, |t| "<span class='tag'>${t}</span>") |> Str.join_with(" "))
-		.concat("\n<div class='body'>${body}</div>\n</article>\n")
-		.concat(html_footer())
-
-html_index_entry : Str, PostInfo -> Str
-html_index_entry = |cls, post| {
-	class_attr = if cls.is_empty() "" else " class='${cls}'"
-	"<h2${class_attr}><a href='${post.url}'>${post.title}</a></h2>\n<p class='meta'>${post.description}</p>\n<p class='meta'>${post.date}</p>\n"
+html_document : Str, Str, List(Str), List(Html.Node) -> Html.Node
+html_document = |title, meta_desc, css_hrefs, body_children| {
+	description_nodes = if (meta_desc.is_empty()) [] else [Html.meta([HtmlAttributes.name("description"), HtmlAttributes.content(meta_desc)])]
+	css_nodes = List.map(css_hrefs, |href| Html.link([HtmlAttributes.rel("stylesheet"), HtmlAttributes.href(href)]))
+	head_children =
+		[
+			Html.meta([HtmlAttributes.charset("utf-8")]),
+			Html.meta([HtmlAttributes.name("viewport"), HtmlAttributes.content("width=device-width,initial-scale=1")]),
+			Html.title([], [Html.text(title)]),
+		]
+			.concat(description_nodes)
+			.concat(css_nodes)
+	Html.html(
+		[HtmlAttributes.lang("en")],
+		[
+			Html.head([], head_children),
+			Html.body([], body_children),
+		],
+	)
 }
 
-html_index_page : List(PostInfo) -> Str
+join_nodes : List(Html.Node), Html.Node -> List(Html.Node)
+join_nodes = |nodes, separator|
+	match nodes {
+		[] => []
+		[first, .. as rest] => rest.fold([first], |acc, node| acc.append(separator).append(node))
+	}
+
+posts_nav : Html.Node
+posts_nav = Html.nav([], [Html.a([HtmlAttributes.href("/")], [Html.text("Home")])])
+
+home_nav : Html.Node
+home_nav = Html.nav(
+	[],
+	[
+		Html.a([HtmlAttributes.href("/")], [Html.text("Home")]),
+		Html.text(" "),
+		Html.a([HtmlAttributes.href("/posts/")], [Html.text("Posts")]),
+	],
+)
+
+post_document : Str, Str, Str, List(Str), Str -> Html.Node
+post_document = |title, meta_desc, date, tags, body|
+	html_document(
+		title,
+		meta_desc,
+		["/css/site.css"],
+		[
+			posts_nav,
+			Html.article(
+				[],
+				[
+					Html.h1([], [Html.text(title)]),
+					Html.div([HtmlAttributes.class("meta")], [Html.text(date)]),
+					Html.fragment(join_nodes(List.map(tags, |t| Html.span([HtmlAttributes.class("tag")], [Html.text(t)])), Html.text(" "))),
+					Html.div([HtmlAttributes.class("body")], [Html.raw(body)]),
+				],
+			),
+			footer_node,
+		],
+	)
+
+html_index_entry : Str, PostInfo -> Html.Node
+html_index_entry = |cls, post| {
+	class_attrs = if (cls.is_empty()) [] else [HtmlAttributes.class(cls)]
+	Html.fragment([
+		Html.h2(class_attrs, [Html.a([HtmlAttributes.href(post.url)], [Html.text(post.title)])]),
+		Html.p([HtmlAttributes.class("meta")], [Html.text(post.description)]),
+		Html.p([HtmlAttributes.class("meta")], [Html.text(post.date)]),
+	])
+}
+
+html_index_page : List(PostInfo) -> Html.Node
 html_index_page = |posts|
-	html_head("Posts", "")
-		.concat("<h1>Posts</h1>\n")
-		.concat(List.map(posts, |p| html_index_entry("", p)) |> Str.join_with(""))
-		.concat(html_footer())
+	html_document(
+		"Posts",
+		"",
+		["/css/site.css"],
+		[
+			posts_nav,
+			Html.h1([], [Html.text("Posts")]),
+			Html.fragment(List.map(posts, |p| html_index_entry("", p))),
+			footer_node,
+		],
+	)
 
-html_home_page : List(PostInfo) -> Str
+html_home_page : List(PostInfo) -> Html.Node
 html_home_page = |posts|
-	"<!doctype html>\n<html lang='en'>\n<head>\n"
-		.concat("<meta charset='utf-8'>\n")
-		.concat("<meta name='viewport' content='width=device-width,initial-scale=1'>\n")
-		.concat("<title>brainworm.homes</title>\n")
-		.concat("<link rel='stylesheet' href='/css/base.css'>\n")
-		.concat("<link rel='stylesheet' href='/css/home.css'>\n")
-		.concat("</head>\n<body>\n")
-		.concat("<nav><a href='/'>Home</a> <a href='/posts/'>Posts</a></nav>\n")
-		.concat("<main class='home'>\n")
-		.concat("<h1>brainworm.homes</h1>\n")
-		.concat("<p class='meta'>hi, i'm wormt.</p>\n")
-		.concat("<div class='columns'>\n")
-		.concat(home_about_section())
-		.concat(home_contact_section())
-		.concat("</div>\n")
-		.concat("<div class='columns-rev'>\n")
-		.concat("<section id='posts'>\n<h2>recent posts</h2>\n")
-		.concat(List.map(posts, |p| html_index_entry("post-entry", p)) |> Str.join_with(""))
-		.concat("<p><a href='/posts/'>all posts →</a></p>\n")
-		.concat("</section>\n")
-		.concat(home_fetch_section())
-		.concat("</div>\n")
-		.concat(home_badges_section())
-	# .concat(home_webring_section())
-		.concat("</main>\n")
-		.concat(html_footer())
+	html_document(
+		"brainworm.homes",
+		"",
+		["/css/base.css", "/css/home.css"],
+		[
+			home_nav,
+			Html.main(
+				[HtmlAttributes.class("home")],
+				[
+					Html.h1([], [Html.text("brainworm.homes")]),
+					Html.p([HtmlAttributes.class("meta")], [Html.text("hi, i'm wormt.")]),
+					Html.div([HtmlAttributes.class("columns")], [home_about_section, home_contact_section]),
+					Html.div(
+						[HtmlAttributes.class("columns-rev")],
+						[
+							Html.section(
+								[HtmlAttributes.id("posts")],
+								[
+									Html.h2([], [Html.text("recent posts")]),
+									Html.fragment(List.map(posts, |p| html_index_entry("post-entry", p))),
+									Html.p([], [Html.a([HtmlAttributes.href("/posts/")], [Html.text("all posts →")])]),
+								],
+							),
+							home_fetch_section,
+						],
+					),
+					home_badges_section,
+					# home_webring_section,
+				],
+			),
+			footer_node,
+		],
+	)
 
-home_about_section = ||
-	"<section id='about'>\n<h2>about</h2>\n"
-		.concat("<p>hi, im wormt.</p>\n")
-		.concat("<p>I touch computers sometimes.</p>\n")
-		.concat("<p>This website is built by a blog generator I wrote. Roc lang is used for HTML, Dart Sass for CSS, Nix+Fedora bootc for the OS, and Java+Pulumi for deploying the bootc image to Azure. There is also a script written in Racket for SSL certificate management.</p>\n")
-		.concat("</section>\n")
+home_about_section : Html.Node
+home_about_section = Html.section(
+	[HtmlAttributes.id("about")],
+	[
+		Html.h2([], [Html.text("about")]),
+		Html.p([], [Html.text("hi, im wormt.")]),
+		Html.p([], [Html.text("I touch computers sometimes.")]),
+		Html.p([], [Html.text("This website is built by a blog generator I wrote. Roc lang is used for HTML, Dart Sass for CSS, Nix+Fedora bootc for the OS, and Java+Pulumi for deploying the bootc image to Azure. There is also a script written in Racket for SSL certificate management.")]),
+	],
+)
 
-home_contact_section = ||
-	"<section id='contact'>\n<h2>contact</h2>\n<ul>\n"
-		.concat("<li>email: wormt <AT> brainworm [d0t] homes <a href='https://keys.openpgp.org/search?q=wormt%40brainworm.homes'>[PGP]</a></li>\n</li>\n")
-		.concat("<li>signal: <a href='sgnl://signal.me/#eu/wHd5AQFhcfg2lIZytRybPCT4TdfMhvwG7Ctbaz0_ZDn2N_XURKJLIr20fH02v3IM'>hyphen.99</a></li>\n")
-		.concat("<li>irc: l0b0t0my</li>\n")
-		.concat("<li>matrix: @rippsi:unredacted.org</li>\n")
-		.concat("<li>xmpp: ask</li>\n")
-		.concat("<li>discord: ask</li>\n</ul>\n")
-		.concat("<p class='wrap'><a href='https://age-encryption.org'>age</a>: age1vruuj5f3c4mt8w3fcur2wfztf566vj0pdeta3j4tfu2p84ualpaqacdcdl</p>\n")
-		.concat("<p class='wrap'>xmr: 42arGdsJssv9fVkjmnESwsFqw6jEVFVpHhXgMUESo7LP4fFTHXYzbkXNLjNsB4cefFKaHX3fWopcuSSxpsvrxoqFKxjhxr3</p>\n")
-		.concat("</section>\n")
-
-home_fetch_section = ||
-	"<section id='fetch'>\n<h2>fetch</h2>\n<pre><samp><span class='fetch-art'>"
-		.concat("              ==++++++++++                 OS: secureblue (powered by Fedora Atomic) x86_64\n")
-		.concat("         :========++++++++++++:            Host: B650I Lightning WiFi\n")
-		.concat("       ===============+++++++++++          Kernel: Linux 7.1.5-201.secureblue.1.fc44.x86_64\n")
-		.concat("     ====================++++++++++        Shell: nushell 0.115.1\n")
-		.concat("   :=============#%@@@%=====++++++++-      Terminal: ghostty 1.3.1-2.fc44\n")
-		.concat("  -============%@%====%@@========+++++     DE: GNOME 50.3\n")
-		.concat(" -============%@#======@@==========+++-    WM: Mutter (Wayland)\n")
-		.concat(".=============%@+======@@==============.   CPU: AMD Ryzen 5 9600X (6) @ 5.49 GHz - 76.2°C\n")
-		.concat("--=========+@@@@@@@@@@@@@@@%+==========-   CPU Cache (L1): 6x48.00 KiB (D), 6x32.00 KiB (I)\n")
-		.concat("------=====%@@@@@@@@@@@@@@@@*===========   CPU Cache (L2): 6x1.00 MiB (U)\n")
-		.concat("---------==%@@@@@@@%%@@@@@@@*===========   CPU Cache (L3): 32.00 MiB (U)\n")
-		.concat(":----------%@@@@@#===+%@@@@@*==========-   GPU 1: Intel Arc B580 (0) @ 2.85 GHz - (12 GiB)\n")
-		.concat(" ----------%@@@@@%===*@@@@@@*==========.   GPU 2: AMD Radeon Graphics (2) @ 2.20 GHz - (512 MiB)\n")
-		.concat(" :---------%@@@@@@@@@@@@@@@@*=========-    Memory: 23.11 GiB / 30.43 GiB (76%)\n")
-		.concat("  :--------%@@@@@@@@@@@@@@@@*========-     Swap (/dev/zram0): 8.00 GiB / 8.00 GiB (100%)\n")
-		.concat("   :--------+##############+========:      Disk (/): 26.27 MiB / 26.27 MiB (100%) - overlay\n")
-		.concat("     -------------------------====-        Disk (/etc): 84.35 GiB / 99.94 GiB (84%) - xfs\n")
-		.concat("       --------------------------          Disk (/var/home): 759.60 GiB / 799.61 GiB (95%) - xfs\n")
-		.concat("         .--------------------.            Disk (/var/log): 592.80 MiB / 3.94 GiB (15%) - xfs\n")
-		.concat("              ------------                 Packages: 387 (brew), 76 (flatpak-user), 2160 (rpm)\n")
-		.concat("</span></samp></pre>\n</section>\n")
-
-home_badges_section = ||
-	Html.render_fragment(Html.section([HtmlAttributes.id("badges")], [Html.h2([], [Html.text("badges")]), Html.div([HtmlAttributes.class("badge-grid")], List.map(badges, html_badge))])).concat("\n")
-
-home_webring_section = ||
-	"<section id='webring'>\n<h2>webring</h2>\n<p class='webring-nav'>\n<a href='#'>← prev</a>\n<a href='#'>some webring</a>\n<a href='#'>random</a>\n<a href='#'>next →</a>\n</p>\n</section>\n"
-
-html_footer = ||
-	Html.render_fragment(
-		Html.footer(
+home_contact_section : Html.Node
+home_contact_section = Html.section(
+	[HtmlAttributes.id("contact")],
+	[
+		Html.h2([], [Html.text("contact")]),
+		Html.ul(
 			[],
 			[
-				Html.a(
-					[HtmlAttributes.href("https://github.com/wormt/blog")],
-					[Html.text("[source]")],
+				Html.li(
+					[],
+					[
+						Html.text("email: wormt <AT> brainworm [d0t] homes "),
+						Html.a([HtmlAttributes.href("https://keys.openpgp.org/search?q=wormt%40brainworm.homes")], [Html.text("[PGP]")]),
+					],
 				),
-				Html.text(" | Content CC BY-SA 4.0 | Site code AGPL-3.0-or-later"),
+				Html.li(
+					[],
+					[
+						Html.text("signal: "),
+						Html.a([HtmlAttributes.href("sgnl://signal.me/#eu/wHd5AQFhcfg2lIZytRybPCT4TdfMhvwG7Ctbaz0_ZDn2N_XURKJLIr20fH02v3IM")], [Html.text("hyphen.99")]),
+					],
+				),
+				Html.li([], [Html.text("irc: l0b0t0my")]),
+				Html.li([], [Html.text("matrix: @rippsi:unredacted.org")]),
+				Html.li([], [Html.text("xmpp: ask")]),
+				Html.li([], [Html.text("discord: ask")]),
 			],
 		),
-	).concat("\n</body>\n</html>\n")
+		Html.p(
+			[HtmlAttributes.class("wrap")],
+			[
+				Html.a([HtmlAttributes.href("https://age-encryption.org")], [Html.text("age")]),
+				Html.text(": age1vruuj5f3c4mt8w3fcur2wfztf566vj0pdeta3j4tfu2p84ualpaqacdcdl"),
+			],
+		),
+		Html.p([HtmlAttributes.class("wrap")], [Html.text("xmr: 42arGdsJssv9fVkjmnESwsFqw6jEVFVpHhXgMUESo7LP4fFTHXYzbkXNLjNsB4cefFKaHX3fWopcuSSxpsvrxoqFKxjhxr3")]),
+	],
+)
+
+fetch_art : Str
+fetch_art =
+	[
+		"              ==++++++++++                 OS: secureblue (powered by Fedora Atomic) x86_64",
+		"         :========++++++++++++:            Host: B650I Lightning WiFi",
+		"       ===============+++++++++++          Kernel: Linux 7.1.5-201.secureblue.1.fc44.x86_64",
+		"     ====================++++++++++        Shell: nushell 0.115.1",
+		"   :=============#%@@@%=====++++++++-      Terminal: ghostty 1.3.1-2.fc44",
+		"  -============%@%====%@@========+++++     DE: GNOME 50.3",
+		" -============%@#======@@==========+++-    WM: Mutter (Wayland)",
+		".=============%@+======@@==============.   CPU: AMD Ryzen 5 9600X (6) @ 5.49 GHz - 76.2°C",
+		"--=========+@@@@@@@@@@@@@@@%+==========-   CPU Cache (L1): 6x48.00 KiB (D), 6x32.00 KiB (I)",
+		"------=====%@@@@@@@@@@@@@@@@*===========   CPU Cache (L2): 6x1.00 MiB (U)",
+		"---------==%@@@@@@@%%@@@@@@@*===========   CPU Cache (L3): 32.00 MiB (U)",
+		":----------%@@@@@#===+%@@@@@*==========-   GPU 1: Intel Arc B580 (0) @ 2.85 GHz - (12 GiB)",
+		" ----------%@@@@@%===*@@@@@@*==========.   GPU 2: AMD Radeon Graphics (2) @ 2.20 GHz - (512 MiB)",
+		" :---------%@@@@@@@@@@@@@@@@*=========-    Memory: 23.11 GiB / 30.43 GiB (76%)",
+		"  :--------%@@@@@@@@@@@@@@@@*========-     Swap (/dev/zram0): 8.00 GiB / 8.00 GiB (100%)",
+		"   :--------+##############+========:      Disk (/): 26.27 MiB / 26.27 MiB (100%) - overlay",
+		"     -------------------------====-        Disk (/etc): 84.35 GiB / 99.94 GiB (84%) - xfs",
+		"       --------------------------          Disk (/var/home): 759.60 GiB / 799.61 GiB (95%) - xfs",
+		"         .--------------------.            Disk (/var/log): 592.80 MiB / 3.94 GiB (15%) - xfs",
+		"              ------------                 Packages: 387 (brew), 76 (flatpak-user), 2160 (rpm)",
+	]
+		|> Str.join_with("\n")
+		|> Str.concat("\n")
+
+home_fetch_section : Html.Node
+home_fetch_section = Html.section(
+	[HtmlAttributes.id("fetch")],
+	[
+		Html.h2([], [Html.text("fetch")]),
+		Html.pre([], [Html.samp([], [Html.span([HtmlAttributes.class("fetch-art")], [Html.text(fetch_art)])])]),
+	],
+)
+
+home_badges_section : Html.Node
+home_badges_section = Html.section(
+	[HtmlAttributes.id("badges")],
+	[
+		Html.h2([], [Html.text("badges")]),
+		Html.div([HtmlAttributes.class("badge-grid")], List.map(badges, html_badge)),
+	],
+)
+
+home_webring_section : Html.Node
+home_webring_section = Html.section(
+	[HtmlAttributes.id("webring")],
+	[
+		Html.h2([], [Html.text("webring")]),
+		Html.p(
+			[HtmlAttributes.class("webring-nav")],
+			join_nodes(
+				[
+					Html.a([HtmlAttributes.href("#")], [Html.text("← prev")]),
+					Html.a([HtmlAttributes.href("#")], [Html.text("some webring")]),
+					Html.a([HtmlAttributes.href("#")], [Html.text("random")]),
+					Html.a([HtmlAttributes.href("#")], [Html.text("next →")]),
+				],
+				Html.text(" "),
+			),
+		),
+	],
+)
+
+footer_node : Html.Node
+footer_node = Html.footer(
+	[],
+	[
+		Html.a(
+			[HtmlAttributes.href("https://github.com/wormt/blog")],
+			[Html.text("[source]")],
+		),
+		Html.text(" | Content CC BY-SA 4.0 | Site code AGPL-3.0-or-later"),
+	],
+)
 
 ## Badges
 
