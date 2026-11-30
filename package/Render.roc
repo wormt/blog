@@ -14,7 +14,10 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-app [main!] { pf: platform "https://github.com/lukewilliamboswell/basic-ssg/releases/download/0.16.2/5A3CxTLQNwJ4g1Fx1DCCx7du6bytCLUKJ6KnJ7f19JyG.tar.zst" }
+app [main!] {
+	pf: platform "https://github.com/lukewilliamboswell/basic-ssg/releases/download/0.16.2/5A3CxTLQNwJ4g1Fx1DCCx7du6bytCLUKJ6KnJ7f19JyG.tar.zst",
+	xml: "https://github.com/niclas-ahden/roc-xml/releases/download/2.0.5/8mU1KkLF5L8UhHVrYwY66QCwH73omXWgDuwhn26ZjJab.tar.zst",
+}
 
 import pf.Path
 import pf.OsStr
@@ -22,6 +25,9 @@ import pf.SSG
 import pf.Html
 import pf.HtmlAttributes
 import Frontmatter exposing [Metadata, extract_body, parse_frontmatter!]
+import xml.Document
+import xml.Element
+import xml.Node
 
 ## Render
 
@@ -92,11 +98,68 @@ render_home_page! = |posts, output_dir| {
 	})
 }
 
-render_all! : List(SSG.Page), Path.Path => Try({}, [ReadError(Str), ParseError(Str), WriteError(Str), ..others])
+## Atom feed
+
+site_url : Str
+site_url = "https://brainworm.homes"
+
+atom_date : Str -> Str
+atom_date = |date|
+	if date.contains("T") {
+		date
+	} else {
+		date.concat("T00:00:00Z")
+	}
+
+feed_updated : List(PostInfo) -> Str
+feed_updated = |posts|
+	match posts {
+		[first, ..] => atom_date(first.date)
+		[] => "2026-01-01T00:00:00Z"
+	}
+
+feed_entry : PostInfo -> Node
+feed_entry = |post| {
+	href = site_url.concat(post.url)
+	categories = List.map(post.tags, |tag| Node.element("category", Dict.single("term", tag), []))
+	Node.element(
+		"entry",
+		Dict.empty(),
+		[
+			Node.element("title", Dict.empty(), [Node.text(post.title)]),
+			Node.element("link", Dict.from_list([("rel", "alternate"), ("type", "text/html"), ("href", href)]), []),
+			Node.element("id", Dict.empty(), [Node.text(href)]),
+			Node.element("updated", Dict.empty(), [Node.text(atom_date(post.date))]),
+			Node.element("summary", Dict.empty(), [Node.text(post.description)]),
+		].concat(categories),
+	)
+}
+
+render_feed! : List(PostInfo), Path.Path => Try({}, [WriteError(Str), InvalidXml(List(Element.Problem)), ..others])
+render_feed! = |posts, output_dir| {
+	root = Element.new(
+		"feed",
+		Dict.from_list([("xmlns", "http://www.w3.org/2005/Atom")]),
+		[
+			Node.element("title", Dict.empty(), [Node.text("brainworm.homes")]),
+			Node.element("id", Dict.empty(), [Node.text(site_url.concat("/"))]),
+			Node.element("updated", Dict.empty(), [Node.text(feed_updated(posts))]),
+			Node.element("author", Dict.empty(), [Node.element("name", Dict.empty(), [Node.text("wormt")])]),
+		].concat(List.map(posts, feed_entry)),
+	)?
+	SSG.write_file!({
+		output_dir: output_dir,
+		output_path: Path.unix("feed.xml"),
+		content: Document.render(root),
+	})
+}
+
+render_all! : List(SSG.Page), Path.Path => Try({}, [ReadError(Str), ParseError(Str), WriteError(Str), InvalidXml(List(Element.Problem)), ..others])
 render_all! = |pages, output_dir| {
 	metadata = collect_metadata!(pages)?
 	render_home_page!(List.take_first(metadata, 5), output_dir)?
 	render_index_page!(metadata, output_dir)?
+	render_feed!(metadata, output_dir)?
 	render_individual_pages!(pages, output_dir)
 }
 
@@ -110,7 +173,7 @@ render_individual_pages! = |pages, output_dir|
 		}
 	}
 
-main! : List(OsStr) => Try({}, [Exit(I32), PagesError(Str), ReadError(Str), ParseError(Str), WriteError(Str), ..others])
+main! : List(OsStr) => Try({}, [Exit(I32), PagesError(Str), ReadError(Str), ParseError(Str), WriteError(Str), InvalidXml(List(Element.Problem)), ..others])
 main! = |args|
 	match args.drop_first(1) {
 		[input_dir_arg, output_dir_arg] => {
