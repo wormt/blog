@@ -476,6 +476,7 @@ badges = [
 	{ src: "/badges/brainworm.webp", alt: "brainworm.homes", href: "https://brainworm.homes/" },
 	{ src: "/badges/freerobuxextremist.webp", alt: "freerobuxextremist.com", href: "https://freerobuxextremist.com/" },
 	{ src: "/badges/wormpinkbadge.webp", alt: "wormpinkbadge", href: "https://worm.pink/" },
+	{ src: "/badges/nocarrier.gif", alt: "cute tomboys on this website: nocarrier.fail", href: "https://nocarrier.fail/" },
 	{ src: "/badges/stamp_pleroma_now.png", alt: "pleroma now", href: "https://pleroma.social/" },
 	{ src: "/badges/servfail-88_31.png", alt: "servfail authoritative dns", href: "https://servfail.network/" },
 	{ src: "/badges/ccmd-love.gif", alt: "coralcmd pubnix", href: "https://coralcmd.net/" },
