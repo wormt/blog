@@ -210,6 +210,8 @@
                 echo "[blog] rendering HTML..."
                 ./render ./content/ ./www/
                 cp -r package/badges www/badges
+                mkdir -p www/images
+                cp -r content/images/. www/images/
               '';
             }
           }/bin/blog-ssg";
@@ -234,6 +236,8 @@
                 echo "[blog] rendering HTML..."
                 ./render ./content/ ./www/
                 cp -r package/badges www/badges
+                mkdir -p www/images
+                cp -r content/images/. www/images/
               '';
             }
           }/bin/blog-render";
@@ -261,6 +265,8 @@
                 echo "[blog] rendering HTML..."
                 ./render ./content/ ./www/
                 cp -r package/badges www/badges
+                mkdir -p www/images
+                cp -r content/images/. www/images/
               '';
             }
           }/bin/blog-all";

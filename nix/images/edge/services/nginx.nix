@@ -48,6 +48,7 @@ let
         cp -r www/. $out/var/www/blog/
         cp -r css $out/var/www/blog/css
         cp -r package/badges $out/var/www/blog/badges
+        cp -r content/images $out/var/www/blog/images
       '';
   # nginx needs certs at start time, but also has to be running to serve /var/www/challenges
   # so start it with a fake cert.
