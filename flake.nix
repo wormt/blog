@@ -47,6 +47,10 @@
       url = "github:osbuild/osbuild/05d245c8e9a4615bc05b9bbcd79324625d24cfbc";
       flake = false;
     };
+    awk-src = {
+      url = "github:wormt/awk";
+      flake = false;
+    };
   };
 
   outputs =
@@ -58,6 +62,7 @@
       pyproject-build-systems,
       nix-caliga,
       osbuild-src,
+      awk-src,
       ...
     }:
     let
@@ -78,6 +83,16 @@
       );
       vhdEnv = vhdPython.mkVirtualEnv "vhd-env" vhdWorkspace.deps.default;
       vhdDevEnv = vhdPython.mkVirtualEnv "vhd-dev-env" vhdWorkspace.deps.all;
+
+      awkCgiWorkspace = uv2nix.lib.workspace.loadWorkspace { workspaceRoot = ./scripts/awk-cgi; };
+      awkCgiPythonBase = pkgs.callPackage pyproject-nix.build.packages { python = pkgs.python314; };
+      awkCgiPython = awkCgiPythonBase.overrideScope (
+        pkgs.lib.composeManyExtensions [
+          pyproject-build-systems.overlays.wheel
+          (awkCgiWorkspace.mkPyprojectOverlay { sourcePreference = "wheel"; })
+        ]
+      );
+      awkCgiEnv = awkCgiPython.mkVirtualEnv "awk-cgi-env" awkCgiWorkspace.deps.default;
       bootcHostPrepareRoot = pkgs.writeText "bootc-host-prepare-root.conf" ''
         [composefs]
         enabled = yes
@@ -136,9 +151,45 @@
         pkgs.skopeo
         pkgs.util-linux
       ];
+      awk-wasm = pkgs.stdenv.mkDerivation {
+        pname = "awk-wasm";
+        version = "20121220";
+        src = awk-src;
+        nativeBuildInputs = [
+          pkgs.bison
+          pkgs.wasmtime
+          pkgs.zig
+        ];
+        buildPhase = ''
+          runHook preBuild
+          export ZIG_GLOBAL_CACHE_DIR="$TMPDIR/zig-global-cache"
+          export ZIG_LOCAL_CACHE_DIR="$TMPDIR/zig-local-cache"
+          mkdir -p "$ZIG_GLOBAL_CACHE_DIR" "$ZIG_LOCAL_CACHE_DIR"
+
+          bison -d -o ytab.c awkgram.y
+          cp ytab.h awkgram.tab.h
+          $CC -o maketab maketab.c -I.
+          ./maketab ytab.h > proctab.c
+
+          zig cc -DWASI -D__wasi__ -D_WASI_EMULATED_SIGNAL -O2 \
+            -target wasm32-wasi -Wl,--export-memory -mllvm -wasm-enable-sjlj \
+            main.c lex.c parse.c run.c b.c lib.c tran.c ytab.c proctab.c wasi_stub.c \
+            -o awk.wasm
+
+          wasmtime compile -C cache=n -W epoch-interruption=y awk.wasm -o awk.cwasm
+          runHook postBuild
+        '';
+        installPhase = ''
+          runHook preInstall
+          install -Dm644 awk.wasm "$out/share/awk/awk.wasm"
+          install -Dm644 awk.cwasm "$out/share/awk/awk.cwasm"
+          runHook postInstall
+        '';
+      };
+
       edge = nix-caliga.lib.makeCaligaConfigurations {
         inherit pkgs;
-        specialArgs = { inherit inputs; };
+        specialArgs = { inherit inputs awk-wasm awkCgiEnv; };
         modules = [
           ./nix/images/edge
           ./nix/images/edge/users
@@ -176,7 +227,7 @@
 
       packages.${system} = {
         default = vhd;
-        inherit imageTar vhd;
+        inherit imageTar vhd awk-wasm;
       };
 
       apps.${system} = {

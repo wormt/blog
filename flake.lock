@@ -1,5 +1,21 @@
 {
   "nodes": {
+    "awk-src": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1786848604,
+        "narHash": "sha256-0/CA+J9dMeJRpFcdEhrO/NfgJH1p4YbvUGKfE+im9FA=",
+        "owner": "wormt",
+        "repo": "awk",
+        "rev": "f48a75c3e51a85082a1509247830cd6a3520b19f",
+        "type": "github"
+      },
+      "original": {
+        "owner": "wormt",
+        "repo": "awk",
+        "type": "github"
+      }
+    },
     "bootc-image-prefetcher": {
       "flake": false,
       "locked": {
@@ -156,6 +172,7 @@
     },
     "root": {
       "inputs": {
+        "awk-src": "awk-src",
         "bootc-image-prefetcher": "bootc-image-prefetcher",
         "nix-caliga": "nix-caliga",
         "nixpkgs": "nixpkgs",
