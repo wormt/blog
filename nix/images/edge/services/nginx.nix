@@ -77,16 +77,18 @@ let
     umask 077
     mkdir -p /etc/nginx/certs
     chmod 700 /etc/nginx/certs
-    if [ ! -s /etc/nginx/certs/brainworm.homes.key ]; then
-      ${pkgs.openssl}/bin/openssl genrsa -out /etc/nginx/certs/brainworm.homes.key 4096
-    fi
-    if [ ! -s /etc/nginx/certs/brainworm.homes.crt ]; then
-      ${pkgs.openssl}/bin/openssl req -x509 -new \
-        -key /etc/nginx/certs/brainworm.homes.key \
-        -subj "/CN=brainworm.homes" \
-        -days 2 \
-        -out /etc/nginx/certs/brainworm.homes.crt
-    fi
+    for domain in brainworm.homes awk.brainworm.homes; do
+      if [ ! -s "/etc/nginx/certs/$domain.key" ]; then
+        ${pkgs.openssl}/bin/openssl genrsa -out "/etc/nginx/certs/$domain.key" 4096
+      fi
+      if [ ! -s "/etc/nginx/certs/$domain.crt" ]; then
+        ${pkgs.openssl}/bin/openssl req -x509 -new \
+          -key "/etc/nginx/certs/$domain.key" \
+          -subj "/CN=$domain" \
+          -days 2 \
+          -out "/etc/nginx/certs/$domain.crt"
+      fi
+    done
   '';
 
   init-cert-path = builtins.unsafeDiscardStringContext "${init-cert}";
@@ -172,11 +174,12 @@ in
       sendfile on;
       keepalive_timeout 65;
       access_log syslog:server=unix:/dev/log,nohostname;
+      limit_req_zone $binary_remote_addr zone=awk_api:10m rate=10r/s;
 
       server {
-        listen 443 ssl;
-        listen [::]:443 ssl;
-        server_name _;
+        listen 443 ssl default_server;
+        listen [::]:443 ssl default_server;
+        server_name brainworm.homes _;
         http2 on;
 
         ssl_certificate /etc/nginx/certs/brainworm.homes.crt;
@@ -197,6 +200,38 @@ in
 
         location / {
           try_files $uri $uri/ =404;
+        }
+      }
+
+      server {
+        listen 443 ssl;
+        listen [::]:443 ssl;
+        server_name awk.brainworm.homes;
+        http2 on;
+
+        ssl_certificate /etc/nginx/certs/awk.brainworm.homes.crt;
+        ssl_certificate_key /etc/nginx/certs/awk.brainworm.homes.key;
+
+        add_header Strict-Transport-Security "max-age=31536000";
+
+        location = / {
+          return 302 /v1/;
+        }
+
+        location /v1 {
+          limit_req zone=awk_api burst=20 nodelay;
+          client_max_body_size 256k;
+          include ${pkgs.nginx}/conf/fastcgi_params;
+          fastcgi_param SCRIPT_FILENAME /usr/local/libexec/awk-cgi;
+          fastcgi_param DOCUMENT_URI $uri;
+          fastcgi_connect_timeout 2s;
+          fastcgi_read_timeout 5s;
+          fastcgi_send_timeout 5s;
+          fastcgi_pass unix:/run/awk-api/fcgiwrap.sock;
+        }
+
+        location / {
+          return 404;
         }
       }
 

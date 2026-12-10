@@ -17,6 +17,7 @@
 {
   imports = [
     ./acme.nix
+    ./awk.nix
     ./nginx.nix
   ];
 

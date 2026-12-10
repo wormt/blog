@@ -20,6 +20,8 @@
   racket/file
   racket/system)
 
+(define domains '("brainworm.homes" "awk.brainworm.homes"))
+
 (unless (zero? ((get-ffi-obj "geteuid" (ffi-lib #f) (_fun -> _int))))
   (error 'acme "Must run as root."))
 
@@ -39,76 +41,91 @@
                    "4096"))
     (error 'acme "account key generation failed")))
 
-(unless (file-exists? "/etc/nginx/certs/brainworm.homes.key")
+(define (ensure-cert domain)
+  (define key-path (format "/etc/nginx/certs/~a.key" domain))
+  (define csr-path (format "/etc/nginx/certs/~a.csr" domain))
+  (define crt-path (format "/etc/nginx/certs/~a.crt" domain))
+  (define tmp-path (format "/etc/nginx/certs/~a.crt.tmp" domain))
+
+  (umask! #o077)
+  (unless (file-exists? key-path)
+    (unless (zero? (system*/exit-code
+                     (find-executable-path "openssl")
+                     "genrsa"
+                     "-out"
+                     key-path
+                     "4096"))
+      (error 'acme (format "domain key generation failed for ~a" domain))))
+
+  (unless (file-exists? csr-path)
+    (unless (zero? (system*/exit-code
+                     (find-executable-path "openssl")
+                     "req"
+                     "-new"
+                     "-key"
+                     key-path
+                     "-subj"
+                     (format "/CN=~a" domain)
+                     "-out"
+                     csr-path))
+      (error 'acme (format "CSR generation failed for ~a" domain))))
+
+  (cond
+    [(and (file-exists? crt-path)
+          (zero?
+           (parameterize ([current-output-port (open-output-nowhere)]
+                          [current-error-port (open-output-nowhere)])
+             (system*/exit-code
+              (find-executable-path "openssl")
+              "x509"
+              "-in"
+              crt-path
+              "-noout"
+              "-checkend"
+              (number->string (* 30 86400))))))
+     #f]
+    [else
+     (when (file-exists? tmp-path)
+       (delete-file tmp-path))
+     (umask! #o022)
+     (call-with-output-file
+      tmp-path
+      (lambda (output)
+        (parameterize ([current-output-port output])
+          (unless (zero? (system*/exit-code
+                           (find-executable-path "acme_tiny")
+                           "--account-key"
+                           "/etc/nginx/certs/account.key"
+                           "--csr"
+                           csr-path
+                           "--acme-dir"
+                           "/var/www/challenges/"))
+            (error 'acme (format "certificate issuance failed for ~a" domain)))))
+      #:exists 'error
+      #:permissions #o600)
+     (rename-file-or-directory tmp-path crt-path #t)
+     (file-or-directory-permissions crt-path #o644)
+     #t]))
+
+(define renewed? #f)
+(define failed? #f)
+
+(for ([domain (in-list domains)])
+  (with-handlers ([exn:fail?
+                   (lambda (e)
+                     (eprintf "acme: ~a\n" (exn-message e))
+                     (set! failed? #t))])
+    (when (ensure-cert domain)
+      (set! renewed? #t))))
+
+(when renewed?
   (unless (zero? (system*/exit-code
-                   (find-executable-path "openssl")
-                   "genrsa"
-                   "-out"
-                   "/etc/nginx/certs/brainworm.homes.key"
-                   "4096"))
-    (error 'acme "domain key generation failed")))
+                  (find-executable-path "nginx")
+                  "-c"
+                  "/etc/nginx/nginx.conf"
+                  "-s"
+                  "reload"))
+    (error 'acme "nginx reload failed")))
 
-(unless (file-exists? "/etc/nginx/certs/brainworm.homes.csr")
-  (unless (zero? (system*/exit-code
-                   (find-executable-path "openssl")
-                   "req"
-                   "-new"
-                   "-key"
-                   "/etc/nginx/certs/brainworm.homes.key"
-                   "-subj"
-                   "/CN=brainworm.homes"
-                   "-out"
-                   "/etc/nginx/certs/brainworm.homes.csr"))
-    (error 'acme "CSR generation failed")))
-
-(when
-    (and
-     (file-exists? "/etc/nginx/certs/brainworm.homes.crt")
-     (zero?
-      (parameterize ([current-output-port (open-output-nowhere)]
-                     [current-error-port (open-output-nowhere)])
-        (system*/exit-code
-         (find-executable-path "openssl")
-         "x509"
-         "-in"
-         "/etc/nginx/certs/brainworm.homes.crt"
-         "-noout"
-         "-checkend"
-         (number->string (* 30 86400))))))
-  (exit 0))
-
-(when (file-exists? "/etc/nginx/certs/brainworm.homes.crt.tmp")
-  (delete-file "/etc/nginx/certs/brainworm.homes.crt.tmp"))
-
-(umask! #o022)
-
-(call-with-output-file
- "/etc/nginx/certs/brainworm.homes.crt.tmp"
- (lambda (output)
-   (parameterize ([current-output-port output])
-     (unless (zero? (system*/exit-code
-                      (find-executable-path "acme_tiny")
-                      "--account-key"
-                      "/etc/nginx/certs/account.key"
-                      "--csr"
-                      "/etc/nginx/certs/brainworm.homes.csr"
-                      "--acme-dir"
-                      "/var/www/challenges/"))
-       (error 'acme "certificate issuance failed"))))
- #:exists 'error
- #:permissions #o600)
-
-(rename-file-or-directory
-  "/etc/nginx/certs/brainworm.homes.crt.tmp"
-  "/etc/nginx/certs/brainworm.homes.crt"
-  #t)
-
-(file-or-directory-permissions "/etc/nginx/certs/brainworm.homes.crt" #o644)
-
-(unless (zero? (system*/exit-code
-  (find-executable-path "nginx")
-   "-c"
-   "/etc/nginx/nginx.conf"
-   "-s"
-   "reload"
-   ))(error 'acme "nginx reload failed"))
+(when failed?
+  (exit 1))
