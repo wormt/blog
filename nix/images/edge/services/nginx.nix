@@ -17,25 +17,45 @@
 { pkgs, inputs, ... }:
 
 let
+  roc-packages = {
+    "5A3CxTLQNwJ4g1Fx1DCCx7du6bytCLUKJ6KnJ7f19JyG" = pkgs.fetchurl {
+      url = "https://github.com/lukewilliamboswell/basic-ssg/releases/download/0.16.2/5A3CxTLQNwJ4g1Fx1DCCx7du6bytCLUKJ6KnJ7f19JyG.tar.zst";
+      hash = "sha256-p3AJTRwXW2gOH0BDRGNfAIi0OoXV246K/bq+CwEgfS4=";
+    };
+    "7YfABZPwJAXtLBY2vm8FqMyGAtNxncCJ65HdNKHFGNnE" = pkgs.fetchurl {
+      url = "https://github.com/roc-lang/path/releases/download/4.0.0/7YfABZPwJAXtLBY2vm8FqMyGAtNxncCJ65HdNKHFGNnE.tar.zst";
+      hash = "sha256-Q1SZx/+081fSlW47soAqgSZPby9QyJbJkT+4b3vHUrs=";
+    };
+    "8mU1KkLF5L8UhHVrYwY66QCwH73omXWgDuwhn26ZjJab" = pkgs.fetchurl {
+      url = "https://github.com/niclas-ahden/roc-xml/releases/download/2.0.5/8mU1KkLF5L8UhHVrYwY66QCwH73omXWgDuwhn26ZjJab.tar.zst";
+      hash = "sha256-dma69NIWUIIT7Fu5xCmpnih0MtZEuF3HONIw800MsLc=";
+    };
+  };
+
   blog =
     pkgs.runCommand "blog-www"
       {
-        __noChroot = true;
         nativeBuildInputs = [
           inputs.roc-overlay.packages.x86_64-linux."nightly-2026-11-26-890d6c8"
           pkgs.dart-sass
           pkgs.lightningcss
+          pkgs.zstd
         ];
       }
       ''
         cp -r ${../../../../package} package
         cp -r ${../../../../content} content
 
-        # nix's behavior when using nativeBuildInputs sets HOME to a directory
-        # that roc cant write to for its build cache.
         export HOME="$PWD"
-        export ROC_CACHE_DIR="$HOME/roc-cache"
-        mkdir -p "$ROC_CACHE_DIR"
+        export XDG_CACHE_HOME="$HOME/.cache"
+        export ROC_CACHE_DIR="$XDG_CACHE_HOME/roc"
+        mkdir -p "$ROC_CACHE_DIR/packages"
+        ${pkgs.lib.concatStringsSep "\n" (
+          pkgs.lib.mapAttrsToList (name: tarball: ''
+            mkdir -p "$ROC_CACHE_DIR/packages/${name}"
+            tar --zstd -xf ${tarball} -C "$ROC_CACHE_DIR/packages/${name}"
+          '') roc-packages
+        )}
 
         roc build package/Render.roc --output=render
         mkdir -p css
