@@ -35,7 +35,14 @@
       inputs.pyproject-nix.follows = "pyproject-nix";
       inputs.uv2nix.follows = "uv2nix";
     };
-    nix-image.url = "path:./nix";
+    nix-caliga = {
+      url = "github:nix-caliga/nix-caliga/8ac61548814799cdd24638e277711aa828c2b6aa";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    bootc-image-prefetcher = {
+      url = "github:nix-caliga/bootc-image-prefetcher/071f6fa9d9fdbb8272faf4b00b25ed060fbb407a";
+      flake = false;
+    };
     osbuild-src = {
       url = "github:osbuild/osbuild/05d245c8e9a4615bc05b9bbcd79324625d24cfbc";
       flake = false;
@@ -43,13 +50,13 @@
   };
 
   outputs =
-    {
+    inputs@{
       nixpkgs,
       roc-overlay,
       pyproject-nix,
       uv2nix,
       pyproject-build-systems,
-      nix-image,
+      nix-caliga,
       osbuild-src,
       ...
     }:
@@ -129,7 +136,19 @@
         pkgs.skopeo
         pkgs.util-linux
       ];
-      imageTar = nix-image.packages.${system}.imageTar;
+      edge = nix-caliga.lib.makeCaligaConfigurations {
+        inherit pkgs;
+        specialArgs = { inherit inputs; };
+        modules = [
+          ./nix/images/edge
+          ./nix/images/edge/users
+          ./nix/images/edge/services
+        ];
+      };
+      imageTar = pkgs.runCommand "blog-image.tar" { } ''
+        mkdir -p "$out"
+        ${edge.config.build.image} > "$out/image.tar"
+      '';
       vhd = pkgs.writeShellApplication {
         name = "blog-vhd";
         runtimeInputs = vhdRuntimeInputs;
@@ -153,6 +172,8 @@
       };
     in
     {
+      caligaConfigurations.${system}.edge = edge;
+
       packages.${system} = {
         default = vhd;
         inherit imageTar vhd;

@@ -37,7 +37,7 @@ IMAGE_TAG     := "latest"
 IMAGE_VERSION := "1.0." + `git rev-list --count HEAD`
 PODMAN_SOCKET := "unix:///run/user/6969/podman/podman.sock"
 PODMAN        := "podman --remote --url unix:///run/user/6969/podman/podman.sock"
-BCVK          := "distrobox-host-exec bash -lc 'export PATH=/var/home/asv/.local/bin:$PATH; cd /var/home/asv/workspaces/roc/blog2 && bcvk"
+BCVK          := "distrobox-host-exec bash -lc 'export PATH=/var/home/asv/.local/bin:$PATH; cd /var/home/asv/workspaces/self/blog && bcvk"
 
 default: rebuild
 
@@ -45,7 +45,7 @@ podman *args:
 	{{PODMAN}} {{args}}
 
 build:
-	nix build /home/asv/workspaces/roc/blog2/nix#caligaConfigurations.x86_64-linux.edge.config.build.image
+	nix build .#caligaConfigurations.x86_64-linux.edge.config.build.image
 	./result > nix/image.tar
 	@echo "image built at ./nix/image.tar"
 	{{PODMAN}} load -i nix/image.tar
