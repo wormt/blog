@@ -47,7 +47,7 @@ in
       tag = "latest";
       config.Labels."org.opencontainers.image.source" = "https://github.com/wormt/blog";
       fromImage = pkgs.dockerTools.pullImage (
-        (import "${inputs.bootc-image-prefetcher}/pins/fedora-bootc/44.nix")
+        (import "${inputs.bootc-image-prefetcher}/pins/fedora-bootc/45.nix")
         // {
           imageName = "registry.fedoraproject.org/fedora-bootc";
         }

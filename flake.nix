@@ -36,11 +36,11 @@
       inputs.uv2nix.follows = "uv2nix";
     };
     nix-caliga = {
-      url = "github:nix-caliga/nix-caliga/8ac61548814799cdd24638e277711aa828c2b6aa";
+      url = "github:nix-caliga/nix-caliga";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     bootc-image-prefetcher = {
-      url = "github:nix-caliga/bootc-image-prefetcher/071f6fa9d9fdbb8272faf4b00b25ed060fbb407a";
+      url = "github:nix-caliga/bootc-image-prefetcher";
       flake = false;
     };
     osbuild-src = {
