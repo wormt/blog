@@ -53,20 +53,34 @@ in
   };
 
   selinux.fileContexts = {
-    "/run/awk-api(/.*)?" = "httpd_var_run_t";
-    "/nix/store/[a-z0-9][^/]*-fcgiwrap-[^/]+/bin/fcgiwrap" = "bin_t";
+    "/var/run/awk-api(/.*)?" = "httpd_var_run_t";
+    "/nix/store/[a-z0-9][^/]*-fcgiwrap-[^/]+/bin/fcgiwrap" = "httpd_exec_t";
     "/nix/store/[a-z0-9][^/]*-wasmtime-[^/]+/bin/wasmtime" = "bin_t";
+    "/nix/store/[a-z0-9][^/]*-awk-wasm-[^/]+/share/awk/awk\\.cwasm" = "lib_t";
     "/nix/store/[a-z0-9][^/]*-awk-cgi/usr/local/libexec/awk-cgi" = "bin_t";
+  };
+
+  systemd.tmpfiles.settings."20-awk-api-run" = {
+    "/run/awk-api".d = {
+      mode = "0755";
+      user = "root";
+      group = "root";
+    };
+    "/run/awk-api".Z = { };
   };
 
   systemd.services.awk-store-relabel = {
     description = "Relabel the awk-api store closure for SELinux";
-    before = [ "awk-fcgiwrap.service" ];
+    after = [ "awk-fcgiwrap.socket" ];
+    before = [
+      "awk-fcgiwrap.service"
+      "nginx.service"
+    ];
     wantedBy = [ "multi-user.target" ];
     serviceConfig = {
       Type = "oneshot";
       RemainAfterExit = true;
-      ExecStart = "/bin/sh -c '/usr/sbin/restorecon -RFvi $(cat ${awk-closure}/store-paths)'";
+      ExecStart = "/bin/sh -c '/usr/sbin/restorecon -RFvi /run/awk-api $(cat ${awk-closure}/store-paths); if /usr/sbin/selinuxenabled; then /usr/sbin/setsebool httpd_execmem on; fi'";
     };
   };
 

@@ -176,7 +176,7 @@
             main.c lex.c parse.c run.c b.c lib.c tran.c ytab.c proctab.c wasi_stub.c \
             -o awk.wasm
 
-          wasmtime compile -C cache=n -W epoch-interruption=y awk.wasm -o awk.cwasm
+          wasmtime compile -C cache=n --target x86_64-unknown-linux-gnu -W epoch-interruption=y awk.wasm -o awk.cwasm
           runHook postBuild
         '';
         installPhase = ''
