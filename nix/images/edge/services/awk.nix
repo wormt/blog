@@ -53,11 +53,12 @@ in
   };
 
   selinux.fileContexts = {
-    "/var/run/awk-api(/.*)?" = "httpd_var_run_t";
+    "/run/awk-api(/.*)?" = "httpd_var_run_t";
     "/nix/store/[a-z0-9][^/]*-fcgiwrap-[^/]+/bin/fcgiwrap" = "httpd_exec_t";
     "/nix/store/[a-z0-9][^/]*-wasmtime-[^/]+/bin/wasmtime" = "bin_t";
     "/nix/store/[a-z0-9][^/]*-awk-wasm-[^/]+/share/awk/awk\\.cwasm" = "lib_t";
     "/nix/store/[a-z0-9][^/]*-awk-cgi/usr/local/libexec/awk-cgi" = "bin_t";
+    "/nix/store/[a-z0-9][^/]*-awk-cgi-env/pyvenv\\.cfg" = "usr_t";
   };
 
   systemd.tmpfiles.settings."20-awk-api-run" = {
@@ -71,12 +72,17 @@ in
 
   systemd.services.awk-store-relabel = {
     description = "Relabel the awk-api store closure for SELinux";
-    after = [ "awk-fcgiwrap.socket" ];
     before = [
+      "awk-fcgiwrap.socket"
       "awk-fcgiwrap.service"
       "nginx.service"
     ];
-    wantedBy = [ "multi-user.target" ];
+    wantedBy = [
+      "sockets.target"
+      "multi-user.target"
+    ];
+    unitConfig.DefaultDependencies = false;
+    after = [ "local-fs.target" ];
     serviceConfig = {
       Type = "oneshot";
       RemainAfterExit = true;
@@ -86,6 +92,8 @@ in
 
   systemd.sockets.awk-fcgiwrap = {
     description = "FastCGI wrapper socket for AWK API";
+    requires = [ "awk-store-relabel.service" ];
+    after = [ "awk-store-relabel.service" ];
     wantedBy = [ "sockets.target" ];
     socketConfig = {
       ListenStream = "/run/awk-api/fcgiwrap.sock";
