@@ -22,11 +22,19 @@ name: "build-image"
     branches:
       - "main"
     paths:
+      - "flake.nix"
+      - "flake.lock"
+      - "content/**"
       - "nix/**"
       - "package/**"
+      - "scripts/**"
       - "justfile"
       - ".github/workflows/**"
   workflow_dispatch: {}
+
+concurrency:
+  group: "build-image"
+  cancel-in-progress: false
 
 permissions:
   contents: "read"
@@ -61,7 +69,7 @@ jobs:
         run: |
           chown -R root:root "$GITHUB_WORKSPACE"
           nix build \
-            ./nix#caligaConfigurations.x86_64-linux.edge.config.build.image
+            .#caligaConfigurations.x86_64-linux.edge.config.build.image
           ./result > /tmp/image.tar
 
       - name: "Push to ghcr.io"
