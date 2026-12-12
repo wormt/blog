@@ -78,7 +78,7 @@ pup vhdPath="" ssh_allowed_subnets='["127.0.0.1/32"]' image_version=IMAGE_VERSIO
 	cd infra
 	pulumi config set vhdPath "$vhd_path" -s {{ IMAGE_NAME }}
 	pulumi config set imageVersion "{{ image_version }}" -s {{ IMAGE_NAME }}
-	pulumi config set sshAllowedSubnets "{{ ssh_allowed_subnets }}" -s {{ IMAGE_NAME }}
+	pulumi config set sshAllowedSubnets {{ quote(ssh_allowed_subnets) }} -s {{ IMAGE_NAME }}
 	pulumi up -s {{ IMAGE_NAME }} -y
 
 pdown:
