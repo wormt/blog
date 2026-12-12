@@ -29,7 +29,10 @@
 
     serviceConfig = {
       Type = "oneshot";
-      Environment = "PATH=${pkgs.openssl}/bin:/usr/bin:/bin";
+      Environment = [
+        "PATH=${pkgs.openssl}/bin:/usr/bin:/bin"
+        "SSL_CERT_FILE=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt"
+      ];
       ExecStart = "${pkgs.racket-minimal}/bin/racket /usr/local/libexec/acme.rkt";
       Restart = "on-failure";
       RestartSec = "30s";
