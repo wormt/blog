@@ -44,7 +44,7 @@ jobs:
   build-and-push:
     runs-on: "ubuntu-latest"
     container:
-      image: "cgr.dev/chainguard/wolfi-base@sha256:918a593b8268c222afd4e2c4f06860ac984e60719b4697e4c71d796bc8fcd042" # yamllint disable-line rule:line-length
+      image: "cgr.dev/chainguard/wolfi-base@sha256:bfabb3bc945076de490603cd5bd0592c5cc1ae32b5f98450816754a08bd0ab3b" # yamllint disable-line rule:line-length
     env:
       NIX_CONFIG: "sandbox = false"
     steps:
