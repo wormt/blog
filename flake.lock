@@ -87,17 +87,17 @@
     "osbuild-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1796903293,
-        "narHash": "sha256-UJJhQJ8G6cIys+ODGIOf/5lfI0wsuFTM43ejaE/35uA=",
+        "lastModified": 1797421393,
+        "narHash": "sha256-Mf/bZ8QpLFugU4/kyIGXENgviUTAouRZ9Tb2xLnbmLk=",
         "owner": "osbuild",
         "repo": "osbuild",
-        "rev": "b4868a211e9d14dca8cb08d821f58c47eb13bca1",
+        "rev": "f11ea06ebde2a1b00fa3562cc9eccac3e604828d",
         "type": "github"
       },
       "original": {
         "owner": "osbuild",
         "repo": "osbuild",
-        "rev": "b4868a211e9d14dca8cb08d821f58c47eb13bca1",
+        "rev": "f11ea06ebde2a1b00fa3562cc9eccac3e604828d",
         "type": "github"
       }
     },
