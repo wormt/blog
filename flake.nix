@@ -44,7 +44,7 @@
       flake = false;
     };
     osbuild-src = {
-      url = "github:osbuild/osbuild/b4868a211e9d14dca8cb08d821f58c47eb13bca1";
+      url = "github:osbuild/osbuild/f11ea06ebde2a1b00fa3562cc9eccac3e604828d";
       flake = false;
     };
     awk-src = {
