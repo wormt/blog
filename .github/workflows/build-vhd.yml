@@ -35,7 +35,7 @@ jobs:
     if: contains(github.event.head_commit.message, '[vhd]')
     runs-on: "ubuntu-latest"
     container:
-      image: "registry.fedoraproject.org/fedora@sha256:8925a3420a5f6bd13b9230c6056d43695fa8fe5948b7013db89336a762f03893" # yamllint disable-line rule:line-length
+      image: "registry.fedoraproject.org/fedora@sha256:f60cfc1035b15bbe547d131d45dd54c18cf8c885f8dcfc1c5bfaa651d3535e75" # yamllint disable-line rule:line-length
       options: "--privileged --pid=host"
       volumes:
         - "/dev:/dev"
